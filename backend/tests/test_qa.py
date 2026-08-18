@@ -182,3 +182,60 @@ def test_security_headers_present():
     r = client.get("/api/health")
     assert r.headers.get("X-Content-Type-Options") == "nosniff"
     assert r.headers.get("X-Frame-Options") == "DENY"
+
+
+def test_discover_is_free_and_keeps_fe_dse_separate():
+    headers = _auth("9000000010")
+    client.post(
+        "/api/profile/fe",
+        headers=headers,
+        json={"cet_percentile": 87.45, "category": "OPEN", "gender": "Male", "domicile": True, "location": "Pune"},
+    )
+    a = client.post(
+        "/api/analyses",
+        headers=headers,
+        json={
+            "admission_type": "FE",
+            "cap_round": 1,
+            "max_options": 20,
+            "preferred_branch": "Computer Engineering",
+            "preferred_location": "Pune",
+        },
+    )
+    aid = a.json()["id"]
+    disc = client.get(f"/api/analyses/{aid}/discover", headers=headers)
+    assert disc.status_code == 200
+    body = disc.json()
+    assert body["count"] <= 20
+    assert body["colleges"]
+    for item in body["colleges"]:
+        assert not str(item["branch_id"]).startswith("DSE")
+        assert "probability" not in item
+        assert "chance_label" in item
+        assert "simple_reason" in item
+    rec = client.get(f"/api/analyses/{aid}/recommended", headers=headers)
+    assert rec.status_code == 402
+
+    dse_headers = _auth("9000000011")
+    client.post(
+        "/api/profile/dse",
+        headers=dse_headers,
+        json={
+            "diploma_branch": "Computer",
+            "diploma_percentage": 86.2,
+            "category": "OBC",
+            "gender": "Female",
+            "domicile": True,
+        },
+    )
+    dse_a = client.post(
+        "/api/analyses",
+        headers=dse_headers,
+        json={"admission_type": "DSE", "cap_round": 1, "max_options": 10, "preferred_branch": "Information Technology"},
+    )
+    dse_id = dse_a.json()["id"]
+    dse_disc = client.get(f"/api/analyses/{dse_id}/discover", headers=dse_headers)
+    assert dse_disc.status_code == 200
+    for item in dse_disc.json()["colleges"]:
+        assert str(item["branch_id"]).startswith("DSE")
+        assert "probability" not in item

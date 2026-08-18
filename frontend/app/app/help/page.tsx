@@ -1,16 +1,12 @@
 export default function Help() {
   return (
-    <div className="prose max-w-2xl">
-      <h1 className="text-3xl">Help & Support</h1>
-      <p className="mt-3">
-        CAP AI is an independent guidance tool. For official allotment, schedules and brochures, always use the competent
-        authority website.
-      </p>
-      <ul className="list-disc ml-5 mt-3 space-y-2">
-        <li>You choose every college option. We never auto-submit CAP forms.</li>
-        <li>Predictions are historical estimates, not guarantees.</li>
-        <li>FE and DSE engines and datasets are separate.</li>
-        <li>Request account deletion from Settings.</li>
+    <div className="max-w-2xl space-y-4">
+      <h1 className="text-3xl">मदत</h1>
+      <p>CAP AI हे स्वतंत्र मार्गदर्शन आहे. अधिकृत प्रवेशासाठी CET Cell / सक्षम प्राधिकरणाची माहिती तपासा.</p>
+      <ul className="list-disc ml-5 space-y-2">
+        <li>कॉलेज तुम्ही स्वतः निवडता. CAP form आम्ही भरत नाही.</li>
+        <li>ही AI ची शिफारस आहे, प्रवेशाची हमी नाही.</li>
+        <li>FE आणि DSE वेगळे ठेवले आहेत.</li>
       </ul>
     </div>
   );

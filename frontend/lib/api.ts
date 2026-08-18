@@ -72,6 +72,48 @@ export function admissionLabel(type: AdmissionType) {
     : "FE Engineering CAP Admission 2026–27";
 }
 
+export function friendlyError(err: unknown): string {
+  const raw = err && typeof err === "object" && "message" in err ? String((err as Error).message) : String(err || "");
+  const text = raw.toLowerCase();
+  if (text.includes("incorrect otp") || text.includes("otp expired") || text.includes("no otp") || text.includes("too many incorrect")) {
+    return "OTP चुकीचा आहे. पुन्हा प्रयत्न करा.";
+  }
+  if (text.includes("10-digit") || text.includes("mobile")) {
+    return "कृपया योग्य 10 अंकी Mobile Number टाका.";
+  }
+  if (text.includes("percentile")) {
+    return "कृपया योग्य Percentile टाका.";
+  }
+  if (text.includes("diploma")) {
+    return "कृपया योग्य Diploma Percentage टाका.";
+  }
+  if (text.includes("consent")) {
+    return "पुढे जाण्यासाठी सहमती आवश्यक आहे.";
+  }
+  if (text.includes("not authenticated") || text.includes("401")) {
+    return "Login करा. सत्र संपले आहे.";
+  }
+  if (text.includes("premium") || text.includes("402")) {
+    return "ही सुविधा Premium आहे. योग्य क्रम मिळवण्यासाठी Premium घ्या.";
+  }
+  if (text.includes("complete your student profile") || text.includes("fe profile requires") || text.includes("dse profile requires")) {
+    return "कृपया आधी तुमची माहिती भरा.";
+  }
+  if (text.includes("select colleges first")) {
+    return "कृपया आधी कॉलेज निवडा.";
+  }
+  if (text.includes("maximum")) {
+    return "तुम्ही ठरवलेल्या संख्येपेक्षा जास्त कॉलेज निवडता येणार नाहीत.";
+  }
+  if (text.includes("internal") || text.includes("request failed") || text.includes("500")) {
+    return "काहीतरी अडचण आली आहे. कृपया पुन्हा प्रयत्न करा.";
+  }
+  if (raw && raw.length < 140 && !text.includes("traceback") && !text.includes("validationerror")) {
+    return raw;
+  }
+  return "काहीतरी अडचण आली आहे. कृपया पुन्हा प्रयत्न करा.";
+}
+
 export async function api<T = any>(path: string, init: RequestInit = {}): Promise<T> {
   const token = getToken();
   const headers: Record<string, string> = {
@@ -105,4 +147,6 @@ export async function api<T = any>(path: string, init: RequestInit = {}): Promis
 }
 
 export const DISCLAIMER =
-  "Admission predictions are estimates based on historical and available data. They do not guarantee admission. Actual allotment depends on official CAP rules, seat availability, applicant preferences, merit and competition for the relevant year. Students must verify the final official CAP information before submission.";
+  "ही AI ची शिफारस आहे. अंतिम CAP form submission करण्यापूर्वी अधिकृत नियम आणि माहिती तपासा. प्रवेशाची हमी नाही.";
+
+export const TAGLINE = "तुमच्या प्रवेशासाठी योग्य कॉलेज निवडण्यास मदत";

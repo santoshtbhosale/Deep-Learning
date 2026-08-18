@@ -22,13 +22,23 @@ body {
 }
 
 .btn-primary {
-  @apply inline-flex items-center justify-center rounded-full bg-cap-900 text-white px-5 py-2.5 hover:bg-cap-700 transition disabled:opacity-50;
+  @apply inline-flex items-center justify-center rounded-full bg-cap-900 text-white px-5 py-3 min-h-12 text-base hover:bg-cap-700 transition disabled:opacity-50;
 }
 
 .btn-ghost {
-  @apply inline-flex items-center justify-center rounded-full border border-cap-200 bg-white px-5 py-2.5 text-cap-900 hover:bg-cap-50 transition;
+  @apply inline-flex items-center justify-center rounded-full border border-cap-200 bg-white px-5 py-3 min-h-12 text-base text-cap-900 hover:bg-cap-50 transition;
 }
 
 .disclaimer {
   @apply text-sm text-cap-900/70 leading-relaxed border border-cap-100 bg-cap-50 rounded-xl p-3;
+}
+
+input,
+select,
+textarea {
+  min-height: 3rem;
+}
+
+label {
+  @apply text-base;
 }
