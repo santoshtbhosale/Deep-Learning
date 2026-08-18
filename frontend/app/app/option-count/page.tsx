@@ -2,19 +2,20 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { api, getAdmission, getAnalysisId, setAnalysisId } from "@/lib/api";
+import { saveAnalysis } from "@/lib/api";
 
 export default function OptionCount() {
   const router = useRouter();
   const [n, setN] = useState(20);
+  const [err, setErr] = useState("");
   async function next() {
-    const id = getAnalysisId();
-    const payload = { admission_type: getAdmission(), cap_round: 1, max_options: n };
-    const a = id
-      ? await api<any>(`/api/analyses/${id}`, { method: "PATCH", body: JSON.stringify(payload) })
-      : await api<any>("/api/analyses", { method: "POST", body: JSON.stringify(payload) });
-    setAnalysisId(a.id);
-    router.push("/app/colleges");
+    setErr("");
+    try {
+      await saveAnalysis({ max_options: n });
+      router.push("/app/colleges");
+    } catch (e: any) {
+      setErr(e.message);
+    }
   }
   return (
     <div className="max-w-xl space-y-4">
@@ -26,6 +27,7 @@ export default function OptionCount() {
           </button>
         ))}
       </div>
+      {err ? <p className="text-red-700">{err}</p> : null}
       <button className="btn-primary" onClick={next}>
         Continue
       </button>

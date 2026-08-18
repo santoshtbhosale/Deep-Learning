@@ -20,7 +20,36 @@ export function clearSession() {
 }
 
 export function setAdmission(type: AdmissionType) {
+  if (typeof window === "undefined") return;
+  const prev = localStorage.getItem(ADMISSION_KEY);
   localStorage.setItem(ADMISSION_KEY, type);
+  if (prev && prev !== type) localStorage.removeItem(ANALYSIS_KEY);
+}
+
+export function clearAnalysis() {
+  if (typeof window === "undefined") return;
+  localStorage.removeItem(ANALYSIS_KEY);
+}
+
+export async function saveAnalysis(partial: Record<string, unknown>) {
+  const type = getAdmission();
+  let id = getAnalysisId();
+  if (id) {
+    try {
+      const cur = await api<{ admission_type: string; id: string }>(`/api/analyses/${id}`);
+      if (cur.admission_type !== type) id = null;
+    } catch {
+      id = null;
+    }
+  }
+  const a = id
+    ? await api<{ id: string }>(`/api/analyses/${id}`, { method: "PATCH", body: JSON.stringify(partial) })
+    : await api<{ id: string }>("/api/analyses", {
+        method: "POST",
+        body: JSON.stringify({ admission_type: type, cap_round: 1, max_options: 20, ...partial }),
+      });
+  setAnalysisId(a.id);
+  return a;
 }
 
 export function getAdmission(): AdmissionType {

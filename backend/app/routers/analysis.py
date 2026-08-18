@@ -47,12 +47,30 @@ class AnalysisCreate(BaseModel):
     name: str | None = None
 
 
+class AnalysisUpdate(BaseModel):
+    admission_type: str | None = None
+    cap_round: int | None = Field(default=None, ge=1, le=4)
+    compare_all_rounds: bool | None = None
+    max_options: int | None = Field(default=None, ge=1, le=80)
+    preferred_branch: str | None = None
+    preferred_location: str | None = None
+    college_type: str | None = None
+    hostel_required: bool | None = None
+    fee_preference: str | None = None
+    name: str | None = None
+
+
+class OptionItem(BaseModel):
+    college_id: str
+    branch_id: str
+
+
 class OptionsIn(BaseModel):
-    items: list[dict]
+    items: list[OptionItem]
 
 
 class ReorderIn(BaseModel):
-    order: list[dict]
+    order: list[OptionItem]
 
 
 def _label(admission_type: str) -> str:
@@ -127,6 +145,18 @@ def _branch_map(db: Session) -> dict[str, Branch]:
     return {b.branch_id: b for b in db.scalars(select(Branch)).all()}
 
 
+def _validate_option_pair(db: Session, admission_type: str, college_id: str, branch_id: str) -> None:
+    college = db.scalar(select(College).where(College.college_id == college_id))
+    branch = db.scalar(select(Branch).where(Branch.branch_id == branch_id))
+    if not college or not branch:
+        raise HTTPException(400, "Unknown college or branch")
+    if admission_type not in (branch.admission_types or ""):
+        raise HTTPException(
+            400,
+            f"{admission_type} analyses can only include {admission_type} branches. FE and DSE datasets are separate.",
+        )
+
+
 def get_analysis(db: Session, user: User, public_id: str) -> Analysis:
     a = db.scalar(select(Analysis).where(Analysis.public_id == public_id, Analysis.user_id == user.id))
     if not a:
@@ -196,20 +226,30 @@ def get_one(public_id: str, user: User = Depends(get_current_user), db: Session 
 
 @router.patch("/{public_id}")
 def update_analysis(
-    public_id: str, payload: AnalysisCreate, user: User = Depends(get_current_user), db: Session = Depends(get_db)
+    public_id: str, payload: AnalysisUpdate, user: User = Depends(get_current_user), db: Session = Depends(get_db)
 ):
     a = get_analysis(db, user, public_id)
-    if payload.admission_type != a.admission_type:
+    if payload.admission_type and payload.admission_type != a.admission_type:
         raise HTTPException(400, "Cannot change admission type on an existing analysis. Start a new analysis.")
     premium = is_premium(db, user.id) or user.role == "admin"
-    a.cap_round = payload.cap_round
-    a.compare_all_rounds = payload.compare_all_rounds and premium
-    a.max_options = payload.max_options
-    a.preferred_branch = payload.preferred_branch
-    a.preferred_location = payload.preferred_location
-    a.college_type = payload.college_type
-    a.hostel_required = payload.hostel_required
-    a.fee_preference = payload.fee_preference
+    if payload.cap_round is not None:
+        a.cap_round = payload.cap_round
+    if payload.compare_all_rounds is not None:
+        if payload.compare_all_rounds and not premium:
+            raise HTTPException(402, "Compare All Rounds is a Premium feature")
+        a.compare_all_rounds = payload.compare_all_rounds and premium
+    if payload.max_options is not None:
+        a.max_options = payload.max_options
+    if payload.preferred_branch is not None:
+        a.preferred_branch = payload.preferred_branch
+    if payload.preferred_location is not None:
+        a.preferred_location = payload.preferred_location
+    if payload.college_type is not None:
+        a.college_type = payload.college_type
+    if payload.hostel_required is not None:
+        a.hostel_required = payload.hostel_required
+    if payload.fee_preference is not None:
+        a.fee_preference = payload.fee_preference
     if payload.name:
         a.name = payload.name
     db.commit()
@@ -225,13 +265,14 @@ def save_options(
         raise HTTPException(400, f"Maximum {a.max_options} options allowed for this analysis")
     db.execute(delete(StudentOption).where(StudentOption.analysis_id == a.id))
     for i, item in enumerate(payload.items, start=1):
+        _validate_option_pair(db, a.admission_type, item.college_id, item.branch_id)
         db.add(
             StudentOption(
                 user_id=user.id,
                 analysis_id=a.id,
                 preference_number=i,
-                college_id=item["college_id"],
-                branch_id=item["branch_id"],
+                college_id=item.college_id,
+                branch_id=item.branch_id,
                 locked_by_student=True,
             )
         )
@@ -259,6 +300,8 @@ def _run_predictions(db: Session, user: User, a: Analysis) -> list:
         branch = branches.get(opt.branch_id)
         if not college or not branch:
             continue
+        if a.admission_type not in (branch.admission_types or ""):
+            continue
         option = {
             "college_id": college.college_id,
             "college_name": college.college_name,
@@ -282,6 +325,8 @@ def _run_predictions(db: Session, user: User, a: Analysis) -> list:
             )
         )
         results.append(pred)
+    if not results:
+        raise HTTPException(400, "None of the selected options match the current admission type catalog.")
     a.status = "predicted"
     db.commit()
     return results
@@ -431,18 +476,19 @@ def reorder(
     a = get_analysis(db, user, public_id)
     original = _ensure_ranked(db, user, a)
     orig_ids = [(x["college_id"], x["branch_id"]) for x in original]
-    new_ids = [(x["college_id"], x["branch_id"]) for x in payload.order]
+    new_ids = [(x.college_id, x.branch_id) for x in payload.order]
     changed = orig_ids != new_ids
     # Student-controlled reorder of their own list only — never auto-submit.
     db.execute(delete(StudentOption).where(StudentOption.analysis_id == a.id))
     for i, item in enumerate(payload.order, start=1):
+        _validate_option_pair(db, a.admission_type, item.college_id, item.branch_id)
         db.add(
             StudentOption(
                 user_id=user.id,
                 analysis_id=a.id,
                 preference_number=i,
-                college_id=item["college_id"],
-                branch_id=item["branch_id"],
+                college_id=item.college_id,
+                branch_id=item.branch_id,
                 locked_by_student=True,
             )
         )
@@ -467,8 +513,12 @@ def compare_rounds(public_id: str, user: User = Depends(get_current_user), db: S
     options = db.scalars(select(StudentOption).where(StudentOption.analysis_id == a.id)).all()
     table = []
     for opt in options:
-        college = colleges[opt.college_id]
-        branch = branches[opt.branch_id]
+        college = colleges.get(opt.college_id)
+        branch = branches.get(opt.branch_id)
+        if not college or not branch:
+            continue
+        if a.admission_type not in (branch.admission_types or ""):
+            continue
         option = {
             "college_id": college.college_id,
             "college_name": college.college_name,
@@ -619,6 +669,9 @@ def alternatives(public_id: str, user: User = Depends(get_current_user), db: Ses
 @router.post("/{public_id}/add-option")
 def add_option(public_id: str, item: dict, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     a = get_analysis(db, user, public_id)
+    if not item.get("college_id") or not item.get("branch_id"):
+        raise HTTPException(400, "college_id and branch_id are required")
+    _validate_option_pair(db, a.admission_type, item["college_id"], item["branch_id"])
     count = len(db.scalars(select(StudentOption).where(StudentOption.analysis_id == a.id)).all())
     if count >= a.max_options:
         raise HTTPException(400, "Option limit reached. Increase the number of options or remove one.")
@@ -649,8 +702,11 @@ def practice(public_id: str, cap_round: int = 1, user: User = Depends(get_curren
     if not (is_premium(db, user.id) or user.role == "admin"):
         raise HTTPException(402, "CAP Practice Mode is a Premium feature")
     a = get_analysis(db, user, public_id)
+    original_round = a.cap_round
     a.cap_round = cap_round
     preds = _run_predictions(db, user, a)
+    a.cap_round = original_round
+    db.commit()
     allotted = None
     for i, p in enumerate(preds, start=1):
         # Practice simulation using historical probability draw threshold, not official CAP.

@@ -11,9 +11,10 @@ export default function OtpPage() {
   const [error, setError] = useState("");
   const [consent, setConsent] = useState(true);
   const [dev, setDev] = useState<string | null>(null);
-  const mobile = typeof window !== "undefined" ? sessionStorage.getItem("capai_mobile") || "" : "";
+  const [mobile, setMobile] = useState("");
 
   useEffect(() => {
+    setMobile(sessionStorage.getItem("capai_mobile") || "");
     setDev(sessionStorage.getItem("capai_dev_otp"));
     const t = setInterval(() => setSeconds((s) => (s > 0 ? s - 1 : 0)), 1000);
     return () => clearInterval(t);
@@ -23,10 +24,18 @@ export default function OtpPage() {
     const next = [...digits];
     next[i] = v.replace(/\D/g, "").slice(-1);
     setDigits(next);
+    if (next[i] && i < 5) {
+      const el = document.getElementById(`otp-${i + 1}`) as HTMLInputElement | null;
+      el?.focus();
+    }
   }
 
   async function verify() {
     setError("");
+    if (!consent) {
+      setError("Consent is required to continue.");
+      return;
+    }
     try {
       const res = await api<{ access_token: string }>("/api/auth/verify-otp", {
         method: "POST",
@@ -40,8 +49,13 @@ export default function OtpPage() {
   }
 
   async function resend() {
-    await api("/api/auth/send-otp", { method: "POST", body: JSON.stringify({ mobile }) });
-    setSeconds(60);
+    try {
+      const res = await api<{ dev_otp?: string }>("/api/auth/send-otp", { method: "POST", body: JSON.stringify({ mobile }) });
+      if (res.dev_otp) setDev(res.dev_otp);
+      setSeconds(60);
+    } catch (e: any) {
+      setError(e.message);
+    }
   }
 
   return (
@@ -58,10 +72,13 @@ export default function OtpPage() {
           {digits.map((d, i) => (
             <input
               key={i}
+              id={`otp-${i}`}
               className="w-12 h-14 text-center text-2xl border border-cap-200 rounded-xl"
               value={d}
               onChange={(e) => setAt(i, e.target.value)}
               maxLength={1}
+              inputMode="numeric"
+              aria-label={`OTP digit ${i + 1}`}
             />
           ))}
         </div>
@@ -70,7 +87,7 @@ export default function OtpPage() {
           of my admission profile for generating estimates. I understand predictions are not guarantees.
         </label>
         {error ? <p className="text-red-700 mt-3">{error}</p> : null}
-        <button className="btn-primary w-full mt-6" onClick={verify}>
+        <button className="btn-primary w-full mt-6" onClick={verify} disabled={!consent || digits.join("").length < 6}>
           Verify & Continue
         </button>
         <button className="btn-ghost w-full mt-3" disabled={seconds > 0} onClick={resend}>

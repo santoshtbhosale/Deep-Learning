@@ -31,6 +31,8 @@ def send_otp(payload: SendOtpIn, db: Session = Depends(get_db)):
 
 @router.post("/verify-otp")
 def verify_otp(payload: VerifyOtpIn, db: Session = Depends(get_db)):
+    if not payload.consent:
+        raise HTTPException(status_code=400, detail="Consent is required to continue.")
     try:
         user = verify_and_login(db, payload.mobile, payload.otp, payload.consent)
     except ValueError as exc:

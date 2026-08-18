@@ -37,7 +37,7 @@ def next_public_id(db: Session) -> str:
 
 
 def send_sms(mobile: str, code: str) -> None:
-    if settings.sms_provider == "none" or settings.otp_test_mode:
+    if settings.sms_provider == "none" or settings.otp_test_enabled:
         logger.info("TEST MODE OTP for %s: not logged in production. Provider=%s", mobile[-4:], settings.sms_provider)
         return
     if settings.sms_provider == "twilio":
@@ -57,17 +57,20 @@ def send_sms(mobile: str, code: str) -> None:
 def issue_otp(db: Session, mobile: str) -> dict:
     mobile = normalize_mobile(mobile)
     hour_ago = datetime.now(timezone.utc) - timedelta(hours=1)
-    recent = db.scalar(
-        select(func.count())
-        .select_from(OtpChallenge)
-        .where(OtpChallenge.mobile == mobile, OtpChallenge.created_at >= hour_ago.replace(tzinfo=None) if settings.database_url.startswith("sqlite") else hour_ago)
-    ) or 0
+    recent_rows = db.scalars(select(OtpChallenge).where(OtpChallenge.mobile == mobile)).all()
+    recent = 0
+    for row in recent_rows:
+        created = _aware(row.created_at)
+        if created and created >= hour_ago:
+            recent += 1
     if recent >= settings.otp_rate_limit_per_hour:
         raise ValueError("Too many OTP requests. Please wait before retrying.")
 
-    if settings.otp_test_mode:
+    if settings.otp_test_enabled:
         code = settings.otp_test_code
     else:
+        if settings.is_production and settings.sms_provider == "none":
+            raise ValueError("OTP SMS provider is not configured.")
         code = f"{secrets.randbelow(1_000_000):06d}"
 
     challenge = OtpChallenge(
@@ -81,9 +84,9 @@ def issue_otp(db: Session, mobile: str) -> dict:
     return {
         "mobile": mobile,
         "ttl_seconds": settings.otp_ttl_seconds,
-        "test_mode": settings.otp_test_mode,
-        "dev_otp": code if settings.otp_test_mode else None,
-        "message": "OTP sent" if not settings.otp_test_mode else "TEST MODE: use the development OTP. Never hard-code OTP in production.",
+        "test_mode": settings.otp_test_enabled,
+        "dev_otp": code if settings.otp_test_enabled else None,
+        "message": "OTP sent" if not settings.otp_test_enabled else "TEST MODE: use the development OTP. Never hard-code OTP in production.",
     }
 
 
@@ -107,6 +110,8 @@ def verify_and_login(db: Session, mobile: str, code: str, consent: bool) -> User
     challenge.consumed = True
 
     user = db.scalar(select(User).where(User.mobile == mobile))
+    if user and not user.is_active:
+        raise ValueError("This account has been deleted.")
     if not user:
         user = User(
             public_id=next_public_id(db),

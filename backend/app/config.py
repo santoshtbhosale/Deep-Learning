@@ -49,6 +49,20 @@ class Settings(BaseSettings):
         return [o.strip() for o in self.cors_origins.split(",") if o.strip()]
 
     @property
+    def is_production(self) -> bool:
+        return self.environment == "production"
+
+    @property
+    def otp_test_enabled(self) -> bool:
+        return self.otp_test_mode and not self.is_production
+
+    @property
+    def payment_test_enabled(self) -> bool:
+        if self.is_production:
+            return False
+        return self.payment_test_mode or not (self.razorpay_key_id and self.razorpay_key_secret)
+
+    @property
     def effective_premium_price_paise(self) -> int:
         if self.premium_launch_offer_paise is not None:
             return self.premium_launch_offer_paise

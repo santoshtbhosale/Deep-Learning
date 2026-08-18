@@ -1,5 +1,6 @@
 from app.engines.base import AdmissionEngine
-from app.engines.fe_engine import DsePredictionEngine, FePredictionEngine
+from app.engines.dse_engine import DsePredictionEngine
+from app.engines.fe_engine import FePredictionEngine
 
 _ENGINES: dict[str, AdmissionEngine] = {
     "FE": FePredictionEngine(),

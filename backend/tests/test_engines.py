@@ -1,4 +1,5 @@
-from app.engines.fe_engine import DsePredictionEngine, FePredictionEngine
+from app.engines.dse_engine import DsePredictionEngine
+from app.engines.fe_engine import FePredictionEngine
 from app.engines.base import CutoffPoint, StudentSnapshot
 from app.engines.ranker import RecommendationRanker
 from app.engines.registry import get_engine

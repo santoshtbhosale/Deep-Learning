@@ -1,7 +1,7 @@
 from datetime import datetime, timedelta, timezone
 
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
@@ -12,12 +12,14 @@ from app.models import (
     AppSetting,
     AuditLog,
     Branch,
+    CapRule,
     College,
     DataImport,
     DseCutoff,
     FeCutoff,
     ModelEvaluation,
     Payment,
+    SeatMatrix,
     StudentOption,
     StudentProfile,
     Subscription,
@@ -27,7 +29,7 @@ router = APIRouter(prefix="/admin", tags=["admin"])
 
 
 class PriceIn(BaseModel):
-    premium_price_paise: int
+    premium_price_paise: int = Field(ge=0, le=10_000_000)
 
 
 def audit(db: Session, actor: User, action: str, entity: str, details: str) -> None:
@@ -154,7 +156,10 @@ async def import_dataset(
     }
     if dataset not in allowed:
         raise HTTPException(400, f"Unknown dataset. Allowed: {sorted(allowed)}")
-    raw = (await file.read()).decode("utf-8-sig")
+    raw_bytes = await file.read()
+    if len(raw_bytes) > 2_000_000:
+        raise HTTPException(400, "CSV too large (max 2MB)")
+    raw = raw_bytes.decode("utf-8-sig")
     import csv
     from io import StringIO
 
@@ -186,38 +191,116 @@ async def import_dataset(
             count += 1
     elif dataset == "fe_cutoffs":
         for r in rows:
+            demo = r.get("is_demo", "false").lower() == "true"
+            existing = db.scalar(
+                select(FeCutoff).where(
+                    FeCutoff.year == int(r["year"]),
+                    FeCutoff.cap_round == int(r["cap_round"]),
+                    FeCutoff.college_id == r["college_id"],
+                    FeCutoff.branch_id == r["branch_id"],
+                    FeCutoff.category == r.get("category", "OPEN"),
+                    FeCutoff.quota == r.get("quota", "GOPENH"),
+                )
+            )
+            if existing:
+                existing.cutoff = float(r["cutoff"])
+                existing.is_demo = demo
+            else:
+                db.add(
+                    FeCutoff(
+                        year=int(r["year"]),
+                        academic_year=r.get("academic_year", ""),
+                        cap_round=int(r["cap_round"]),
+                        college_id=r["college_id"],
+                        branch_id=r["branch_id"],
+                        category=r.get("category", "OPEN"),
+                        quota=r.get("quota", "GOPENH"),
+                        cutoff=float(r["cutoff"]),
+                        is_demo=demo,
+                    )
+                )
+            count += 1
+    elif dataset == "dse_cutoffs":
+        for r in rows:
+            existing = db.scalar(
+                select(DseCutoff).where(
+                    DseCutoff.year == int(r["year"]),
+                    DseCutoff.cap_round == int(r["cap_round"]),
+                    DseCutoff.college_id == r["college_id"],
+                    DseCutoff.branch_id == r["branch_id"],
+                    DseCutoff.category == r.get("category", "OPEN"),
+                )
+            )
+            demo = r.get("is_demo", "false").lower() == "true"
+            if existing:
+                existing.cutoff = float(r["cutoff"])
+                existing.merit_criteria = r.get("merit_criteria", existing.merit_criteria)
+                existing.is_demo = demo
+            else:
+                db.add(
+                    DseCutoff(
+                        year=int(r["year"]),
+                        academic_year=r.get("academic_year", ""),
+                        cap_round=int(r["cap_round"]),
+                        college_id=r["college_id"],
+                        branch_id=r["branch_id"],
+                        category=r.get("category", "OPEN"),
+                        cutoff=float(r["cutoff"]),
+                        merit_criteria=r.get("merit_criteria", "diploma_percentage"),
+                        is_demo=demo,
+                    )
+                )
+            count += 1
+    elif dataset == "branches":
+        for r in rows:
+            existing = db.scalar(select(Branch).where(Branch.branch_id == r["branch_id"]))
+            types = r.get("admission_types", "FE")
+            if existing:
+                existing.branch_name = r["branch_name"]
+                existing.branch_code = r.get("branch_code", existing.branch_code)
+                existing.admission_types = types
+            else:
+                db.add(
+                    Branch(
+                        branch_id=r["branch_id"],
+                        branch_name=r["branch_name"],
+                        branch_code=r.get("branch_code", ""),
+                        admission_types=types,
+                    )
+                )
+            count += 1
+    elif dataset == "cap_rules":
+        for r in rows:
             db.add(
-                FeCutoff(
-                    year=int(r["year"]),
-                    academic_year=r.get("academic_year", ""),
+                CapRule(
+                    admission_type=r["admission_type"],
+                    academic_year=r.get("academic_year", "2026-27"),
                     cap_round=int(r["cap_round"]),
-                    college_id=r["college_id"],
-                    branch_id=r["branch_id"],
-                    category=r.get("category", "OPEN"),
-                    quota=r.get("quota", "GOPENH"),
-                    cutoff=float(r["cutoff"]),
+                    rule_code=r.get("rule_code", ""),
+                    rule=r["rule"],
+                    source=r.get("source", "Admin import"),
+                    effective_date=r.get("effective_date", ""),
                     is_demo=r.get("is_demo", "false").lower() == "true",
                 )
             )
             count += 1
-    elif dataset == "dse_cutoffs":
+    elif dataset in {"fe_seat_matrix", "dse_seat_matrix"}:
+        adm = "FE" if dataset.startswith("fe") else "DSE"
         for r in rows:
             db.add(
-                DseCutoff(
-                    year=int(r["year"]),
-                    academic_year=r.get("academic_year", ""),
-                    cap_round=int(r["cap_round"]),
+                SeatMatrix(
+                    admission_type=r.get("admission_type", adm),
+                    academic_year=r.get("academic_year", "2026-27"),
                     college_id=r["college_id"],
                     branch_id=r["branch_id"],
                     category=r.get("category", "OPEN"),
-                    cutoff=float(r["cutoff"]),
-                    merit_criteria=r.get("merit_criteria", "diploma_percentage"),
+                    seats=int(r.get("seats", 0)),
                     is_demo=r.get("is_demo", "false").lower() == "true",
                 )
             )
             count += 1
     else:
-        count = len(rows)
+        raise HTTPException(400, f"Unknown dataset. Allowed: {sorted(allowed)}")
     db.add(
         DataImport(
             dataset=dataset,

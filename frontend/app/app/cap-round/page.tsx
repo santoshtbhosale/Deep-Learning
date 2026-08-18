@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { api, getAdmission, getAnalysisId, setAnalysisId } from "@/lib/api";
+import { saveAnalysis } from "@/lib/api";
 
 export default function CapRound() {
   const router = useRouter();
@@ -13,17 +13,7 @@ export default function CapRound() {
   async function next() {
     setErr("");
     try {
-      const existing = getAnalysisId();
-      const payload = {
-        admission_type: getAdmission(),
-        cap_round: round,
-        compare_all_rounds: all,
-        max_options: 20,
-      };
-      const a = existing
-        ? await api<any>(`/api/analyses/${existing}`, { method: "PATCH", body: JSON.stringify(payload) })
-        : await api<any>("/api/analyses", { method: "POST", body: JSON.stringify(payload) });
-      setAnalysisId(a.id);
+      await saveAnalysis({ cap_round: round, compare_all_rounds: all });
       router.push("/app/preferences");
     } catch (e: any) {
       if (e.status === 402) setErr("Compare All Rounds is Premium. You can still analyse one round on the free plan.");

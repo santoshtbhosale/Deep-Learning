@@ -14,33 +14,52 @@ export default function CollegesPage() {
   const [selected, setSelected] = useState<any[]>([]);
   const [max, setMax] = useState(20);
   const [analysis, setAnalysis] = useState<any>(null);
-  const [cutoffCache, setCutoffCache] = useState<Record<string, any>>({});
+  const [err, setErr] = useState("");
   const [profileScore, setProfileScore] = useState<number | null>(null);
 
   useEffect(() => {
     const type = getAdmission();
-    api<any[]>(`/api/catalog/colleges?admission_type=${type}`).then(setColleges);
-    api<any[]>(`/api/catalog/branches?admission_type=${type}`).then((b) => {
-      setBranches(b);
-      if (b[0]) setBranchId(b[0].branch_id);
-    });
+    Promise.all([
+      api<any[]>(`/api/catalog/colleges?admission_type=${type}`),
+      api<any[]>(`/api/catalog/branches?admission_type=${type}`),
+      api(`/api/profile/current?admission_type=${type}`),
+    ])
+      .then(([c, b, prof]: any) => {
+        setColleges(c);
+        setBranches(b);
+        if (b[0]) setBranchId(b[0].branch_id);
+        const p = prof.profile;
+        if (p) setProfileScore(type === "FE" ? p.fe?.cet_percentile : p.dse?.diploma_percentage);
+      })
+      .catch((e) => setErr(e.message));
     const id = getAnalysisId();
     if (id) {
-      api(`/api/analyses/${id}`).then((a) => {
-        setAnalysis(a);
-        setMax(a.max_options);
-      });
+      api(`/api/analyses/${id}`)
+        .then((a: any) => {
+          if (a.admission_type !== type) {
+            setErr("This saved analysis is for a different admission type. Start a new analysis from CAP Round.");
+            return;
+          }
+          setAnalysis(a);
+          setMax(a.max_options);
+        })
+        .catch((e) => setErr(e.message));
     }
-    api(`/api/profile/current?admission_type=${type}`).then((r: any) => {
-      const p = r.profile;
-      if (!p) return;
-      setProfileScore(type === "FE" ? p.fe?.cet_percentile : p.dse?.diploma_percentage);
-    });
   }, []);
 
   const filtered = colleges.filter((c) => {
     const s = q.toLowerCase();
-    return !s || c.college_name.toLowerCase().includes(s) || c.city.toLowerCase().includes(s) || c.district.toLowerCase().includes(s);
+    const branchHit = branches.some(
+      (b) => b.branch_id === branchId && (b.branch_name.toLowerCase().includes(s) || b.branch_code.toLowerCase().includes(s))
+    );
+    return (
+      !s ||
+      c.college_name.toLowerCase().includes(s) ||
+      c.city.toLowerCase().includes(s) ||
+      c.district.toLowerCase().includes(s) ||
+      (c.university || "").toLowerCase().includes(s) ||
+      branchHit
+    );
   });
 
   async function add(college: any) {
@@ -56,9 +75,8 @@ export default function CollegesPage() {
         `/api/catalog/cutoff?admission_type=${type}&college_id=${college.college_id}&branch_id=${branchId}&cap_round=${round}`
       );
       historical = rows.sort((a, b) => b.year - a.year)[0]?.cutoff ?? null;
-      setCutoffCache((m) => ({ ...m, [key]: historical }));
     } catch {
-      /* ignore */
+      /* ignore missing DEMO cutoff */
     }
     const gap = profileScore != null && historical != null ? profileScore - historical : 0;
     const risk = gap >= 1 ? "good" : gap >= -2 ? "moderate" : "high_risk";
@@ -79,14 +97,21 @@ export default function CollegesPage() {
 
   async function save() {
     const id = getAnalysisId();
-    if (!id) return;
-    await api(`/api/analyses/${id}/options`, {
-      method: "PUT",
-      body: JSON.stringify({
-        items: selected.map((s) => ({ college_id: s.college_id, branch_id: s.branch_id })),
-      }),
-    });
-    router.push("/app/prediction");
+    if (!id) {
+      setErr("Create an analysis first (CAP round → preferences → option count).");
+      return;
+    }
+    try {
+      await api(`/api/analyses/${id}/options`, {
+        method: "PUT",
+        body: JSON.stringify({
+          items: selected.map((s) => ({ college_id: s.college_id, branch_id: s.branch_id })),
+        }),
+      });
+      router.push("/app/prediction");
+    } catch (e: any) {
+      setErr(e.message);
+    }
   }
 
   return (
@@ -97,8 +122,9 @@ export default function CollegesPage() {
       </p>
       <p className="text-sm text-cap-800">You remain in control. CAP AI never submits or alters an official option form.</p>
       <DemoBanner />
+      {err ? <p className="text-red-700">{err}</p> : null}
       <div className="flex flex-col md:flex-row gap-2">
-        <input className="flex-1 border rounded-xl px-3 py-2" placeholder="Search college, city, district" value={q} onChange={(e) => setQ(e.target.value)} />
+        <input className="flex-1 border rounded-xl px-3 py-2" placeholder="Search college, branch, city, district" value={q} onChange={(e) => setQ(e.target.value)} />
         <select className="border rounded-xl px-3 py-2" value={branchId} onChange={(e) => setBranchId(e.target.value)}>
           {branches.map((b) => (
             <option key={b.branch_id} value={b.branch_id}>

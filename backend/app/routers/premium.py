@@ -50,7 +50,7 @@ def plan(db: Session = Depends(get_db)):
             "CAP Practice Mode",
         ],
         "positioning": {"free": "Know Your Chances", "premium": "Know What To Do"},
-        "test_mode": settings.payment_test_mode or not settings.razorpay_key_secret,
+        "test_mode": settings.payment_test_enabled,
     }
 
 

@@ -69,7 +69,7 @@ export default function AdminPage() {
         </button>
         <h2 className="text-2xl">Official data import</h2>
         <p className="text-sm">CSV import is audit-logged. Mark is_demo=true unless the file is official.</p>
-        {["fe_cutoffs", "dse_cutoffs", "colleges", "branches", "cap_rules"].map((ds) => (
+        {["fe_cutoffs", "dse_cutoffs", "colleges", "branches", "cap_rules", "fe_seat_matrix", "dse_seat_matrix"].map((ds) => (
           <label key={ds} className="block card p-3">
             {ds}
             <input

@@ -37,6 +37,8 @@ const NAV = [
   { href: "/app/simulator", label: "Decision Simulator", icon: Gamepad2, premium: true },
   { href: "/app/seat-movement", label: "Seat Movement", icon: Move, premium: true },
   { href: "/app/rules", label: "CAP Rules", icon: Scale },
+  { href: "/app/alternatives", label: "My 20 vs Better 20", icon: ListOrdered, premium: true },
+  { href: "/app/practice", label: "CAP Practice Mode", icon: Gamepad2, premium: true },
   { href: "/app/reports", label: "My Reports", icon: FileText, premium: true },
   { href: "/app/saved", label: "Saved Analyses", icon: Bookmark },
   { href: "/app/premium", label: "Upgrade to Premium", icon: Crown },
@@ -110,18 +112,18 @@ export default function AppShell({ children }: { children: React.ReactNode }) {
         </button>
       </aside>
       <div className="flex-1 flex flex-col min-w-0">
-        <header className="sticky top-0 z-20 bg-white/90 backdrop-blur border-b border-cap-200 px-4 py-3 flex items-center gap-3">
+        <header className="sticky top-0 z-20 bg-white/90 backdrop-blur border-b border-cap-200 px-4 py-3 flex flex-wrap items-center gap-3">
           <button className="md:hidden" onClick={() => setOpen((v) => !v)} aria-label="Menu">
             <Menu />
           </button>
-          <div className="flex-1">
+          <div className="flex-1 min-w-[12rem]">
             <div className="text-sm text-cap-700">Current Admission</div>
-            <div className="font-semibold">{admissionLabel(admission)}</div>
+            <div className="font-semibold text-sm sm:text-base">{admissionLabel(admission)}</div>
           </div>
-          <label className="text-sm">
+          <label className="text-sm w-full sm:w-auto">
             Change Admission Type
             <select
-              className="ml-2 border border-cap-200 rounded-lg px-2 py-1 bg-white"
+              className="ml-0 sm:ml-2 mt-1 sm:mt-0 w-full sm:w-auto max-w-full border border-cap-200 rounded-lg px-2 py-1 bg-white"
               value={admission}
               onChange={(e) => changeAdmission(e.target.value as AdmissionType)}
             >

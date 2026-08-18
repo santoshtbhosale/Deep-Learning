@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
@@ -60,7 +60,15 @@ def colleges(
     stmt = select(College)
     if q:
         like = f"%{q}%"
-        stmt = stmt.where(or_(College.college_name.ilike(like), College.city.ilike(like), College.college_id.ilike(like)))
+        stmt = stmt.where(
+            or_(
+                College.college_name.ilike(like),
+                College.city.ilike(like),
+                College.district.ilike(like),
+                College.college_id.ilike(like),
+                College.university.ilike(like),
+            )
+        )
     if city:
         stmt = stmt.where(College.city == city)
     if district:
@@ -92,6 +100,11 @@ def cutoff(
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
 ):
+    if admission_type not in {"FE", "DSE"}:
+        raise HTTPException(400, "admission_type must be FE or DSE")
+    branch = db.scalar(select(Branch).where(Branch.branch_id == branch_id))
+    if branch and admission_type not in (branch.admission_types or ""):
+        raise HTTPException(400, f"{admission_type} cutoff lookup cannot use a {branch.admission_types} branch")
     if admission_type == "FE":
         rows = db.scalars(
             select(FeCutoff).where(
@@ -141,6 +154,7 @@ def rules(
             "rule": r.rule,
             "source": r.source,
             "effective_date": r.effective_date,
+            "cap_round": r.cap_round,
             "is_demo": r.is_demo,
             "verify": "Always verify the final official CAP notice before submitting.",
         }

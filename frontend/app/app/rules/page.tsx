@@ -24,7 +24,7 @@ export default function RulesPage() {
       <p>Rules come from the maintained dataset for this admission type. Do not treat DEMO placeholders as the official brochure.</p>
       {rules.map((r) => (
         <div key={r.rule_code} className="card p-5">
-          <p className="font-semibold">If this option is allotted in CAP Round {r.rule_code}…</p>
+          <p className="font-semibold">If this option is allotted in CAP Round {r.cap_round ?? r.rule_code}…</p>
           <p className="mt-2">{r.rule}</p>
           <p className="text-sm mt-2">Source: {r.source}</p>
           {r.is_demo ? <p className="text-sm text-amber-800">DEMO placeholder — replace via Admin import.</p> : null}

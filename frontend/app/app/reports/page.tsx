@@ -1,15 +1,25 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { getAnalysisId, getToken } from "@/lib/api";
 
 export default function Reports() {
-  const id = typeof window !== "undefined" ? getAnalysisId() : null;
+  const [id, setId] = useState<string | null>(null);
+  const [msg, setMsg] = useState("");
+  useEffect(() => {
+    setId(getAnalysisId());
+  }, []);
   function download() {
     const token = getToken();
+    if (!id) {
+      setMsg("Complete an analysis first.");
+      return;
+    }
     fetch(`/api/analyses/${id}/report.pdf`, { headers: { Authorization: `Bearer ${token}` } })
-      .then((r) => {
-        if (r.status === 402) throw new Error("premium");
+      .then(async (r) => {
+        if (r.status === 402) throw new Error("Premium required for the complete PDF report.");
+        if (!r.ok) throw new Error("Could not generate the report.");
         return r.blob();
       })
       .then((b) => {
@@ -19,7 +29,7 @@ export default function Reports() {
         a.download = `cap-ai-report-${id}.pdf`;
         a.click();
       })
-      .catch(() => alert("Premium required, or complete an analysis first."));
+      .catch((e) => setMsg(e.message));
   }
   return (
     <div className="space-y-4">
@@ -39,6 +49,7 @@ export default function Reports() {
         <li>My 20 vs Better 20</li>
         <li>Final Strategy Summary</li>
       </ol>
+      {msg ? <p className="text-red-700">{msg}</p> : null}
       <button className="btn-primary" onClick={download}>
         Download PDF
       </button>
