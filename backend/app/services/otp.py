@@ -23,6 +23,14 @@ def normalize_mobile(mobile: str) -> str:
     return digits
 
 
+def _aware(dt: datetime | None) -> datetime | None:
+    if dt is None:
+        return None
+    if dt.tzinfo is None:
+        return dt.replace(tzinfo=timezone.utc)
+    return dt
+
+
 def next_public_id(db: Session) -> str:
     count = db.scalar(select(func.count()).select_from(User)) or 0
     return f"CAPAI-{count + 1:06d}"
@@ -52,7 +60,7 @@ def issue_otp(db: Session, mobile: str) -> dict:
     recent = db.scalar(
         select(func.count())
         .select_from(OtpChallenge)
-        .where(OtpChallenge.mobile == mobile, OtpChallenge.created_at >= hour_ago)
+        .where(OtpChallenge.mobile == mobile, OtpChallenge.created_at >= hour_ago.replace(tzinfo=None) if settings.database_url.startswith("sqlite") else hour_ago)
     ) or 0
     if recent >= settings.otp_rate_limit_per_hour:
         raise ValueError("Too many OTP requests. Please wait before retrying.")
@@ -88,7 +96,7 @@ def verify_and_login(db: Session, mobile: str, code: str, consent: bool) -> User
     )
     if not challenge:
         raise ValueError("No OTP found. Please request a new code.")
-    if challenge.expires_at < datetime.now(timezone.utc):
+    if _aware(challenge.expires_at) < datetime.now(timezone.utc):
         raise ValueError("OTP expired. Please resend.")
     if challenge.attempts >= 5:
         raise ValueError("Too many incorrect attempts. Request a new OTP.")

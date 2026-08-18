@@ -1,20 +1,20 @@
+import hashlib
+import hmac
 from datetime import datetime, timedelta, timezone
 
 from jose import JWTError, jwt
-from passlib.context import CryptContext
 
 from app.config import get_settings
 
-pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
 settings = get_settings()
 
 
 def hash_otp(code: str) -> str:
-    return pwd_context.hash(code)
+    return hmac.new(settings.secret_key.encode(), code.encode(), hashlib.sha256).hexdigest()
 
 
 def verify_otp(code: str, hashed: str) -> bool:
-    return pwd_context.verify(code, hashed)
+    return hmac.compare_digest(hash_otp(code), hashed)
 
 
 def create_access_token(subject: str, role: str, extra: dict | None = None) -> str:

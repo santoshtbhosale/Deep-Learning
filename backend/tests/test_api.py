@@ -5,13 +5,23 @@ os.environ["OTP_TEST_MODE"] = "true"
 os.environ["PAYMENT_TEST_MODE"] = "true"
 os.environ["SECRET_KEY"] = "test-secret"
 
+from app.config import get_settings
+
+get_settings.cache_clear()
+
 from fastapi.testclient import TestClient
 
-from app.database import Base, engine
+from app.database import Base, SessionLocal, engine
 from app.main import app
+from app.seed import seed_if_empty
 
 Base.metadata.drop_all(bind=engine)
 Base.metadata.create_all(bind=engine)
+_db = SessionLocal()
+try:
+    seed_if_empty(_db)
+finally:
+    _db.close()
 
 client = TestClient(app)
 

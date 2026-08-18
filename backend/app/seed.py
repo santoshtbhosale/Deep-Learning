@@ -1,6 +1,6 @@
 """DEMO seed data — clearly marked. Do not treat as official CET Cell cutoffs."""
 
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timezone
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -17,7 +17,6 @@ from app.models import (
     SeatMatrix,
     User,
 )
-from app.services.otp import next_public_id
 
 settings = get_settings()
 
