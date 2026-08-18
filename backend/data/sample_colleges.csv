@@ -1,0 +1,2 @@
+college_id,college_name,university,city,district,college_type,is_demo
+SAMPLE1,Sample College (replace with official import),SPPU,Pune,Pune,Private,true

@@ -1,0 +1,15 @@
+__pycache__/
+*.pyc
+.venv/
+venv/
+capai.db
+test_capai.db
+.env
+node_modules/
+.next/
+frontend/.next/
+backend/*.db
+.pytest_cache/
+dist/
+*.egg-info/
+.DS_Store
