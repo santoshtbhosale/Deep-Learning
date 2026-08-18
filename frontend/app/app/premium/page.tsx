@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { api } from "@/lib/api";
+import { PageTitle } from "@/components/ui";
 
 export default function PremiumPage() {
   const router = useRouter();
@@ -10,23 +11,31 @@ export default function PremiumPage() {
   useEffect(() => {
     api("/api/premium/plan").then(setPlan);
   }, []);
+  const price = plan?.amount_display || "₹299";
+  const features = plan?.student_features || [
+    "कॉलेजचा 1 ते 20 योग्य क्रम",
+    "तुमच्या Branch आणि आवडीनुसार क्रम",
+    "मागील वर्षाच्या Cutoff चा विचार",
+    "CAP Round नुसार योग्य क्रम",
+    "प्रत्येक कॉलेजसाठी सोपे कारण",
+    "Final Preference List",
+  ];
   return (
     <div className="max-w-xl space-y-4">
-      <h1 className="text-4xl">CAP AI Premium</h1>
-      <div className="text-5xl text-amber-700">{plan?.amount_display || "₹299"}</div>
-      <h2 className="text-2xl">{plan?.plan}</h2>
-      <p>One-time payment. Valid for {plan?.season}.</p>
-      <ul className="space-y-2">
-        {plan?.features?.map((f: string) => (
+      <PageTitle
+        title="तुमच्यासाठी कॉलेजचा योग्य क्रम हवा आहे?"
+        subtitle="तुम्ही निवडलेल्या कॉलेजपैकी कोणते कॉलेज 1st, 2nd, 3rd ठेवावे हे AI तुमच्या माहितीच्या आधारावर सुचवेल."
+      />
+      <div className="text-5xl text-amber-700">{price}</div>
+      <p className="text-lg">पूर्ण 2026–27 Admission Season</p>
+      <p>One-time payment.</p>
+      <ul className="space-y-2 text-lg">
+        {features.map((f: string) => (
           <li key={f}>✓ {f}</li>
         ))}
       </ul>
-      <p className="text-sm">
-        Free = Know Your Chances. Premium = Know What To Do. Pricing is configured in Admin — not hardcoded in the client
-        as the source of truth.
-      </p>
       <button className="btn-primary w-full" onClick={() => router.push("/app/payment")}>
-        Unlock Premium — {plan?.amount_display || "₹299"}
+        {price} मध्ये योग्य क्रम मिळवा
       </button>
     </div>
   );

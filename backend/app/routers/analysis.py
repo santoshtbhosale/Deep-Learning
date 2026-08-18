@@ -184,6 +184,92 @@ def serialize_analysis(a: Analysis) -> dict:
     }
 
 
+CHANCE_LABELS_MR = {
+    "good": "🟢 प्रवेशाची शक्यता चांगली",
+    "moderate": "🟡 प्रवेश मिळू शकतो",
+    "high_risk": "🔴 प्रवेशासाठी अधिक स्पर्धा",
+}
+
+
+def _simple_reason(pred, student: StudentSnapshot) -> str:
+    if pred.risk == "good":
+        return "तुमच्या गुणांनुसार आणि Branch preference नुसार चांगला पर्याय."
+    if pred.risk == "moderate":
+        return "तुमच्या आवडीशी आणि मागील Cutoff शी चांगले जुळते."
+    return "तुमच्या profile साठी योग्य पर्याय. प्रवेशासाठी स्पर्धा जास्त असू शकते."
+
+
+def _student_college_card(pred, rank: int, student: StudentSnapshot) -> dict:
+    score_label = "तुमचा Percentile" if student.admission_type == "FE" else "तुमचे Diploma %"
+    cutoff = pred.historical_cutoff
+    return {
+        "rank": rank,
+        "college_id": pred.college_id,
+        "college_name": pred.college_name,
+        "branch_id": pred.branch_id,
+        "branch_name": pred.branch_name,
+        "city": pred.city,
+        "college_type": pred.college_type,
+        "is_demo": pred.is_demo,
+        "cutoff_display": None if cutoff is None else f"{cutoff:.2f}",
+        "student_score_display": f"{pred.student_score:.2f}",
+        "score_label": score_label,
+        "chance": pred.risk,
+        "chance_label": CHANCE_LABELS_MR.get(pred.risk, CHANCE_LABELS_MR["moderate"]),
+        "simple_reason": _simple_reason(pred, student),
+    }
+
+
+def _matches_pref(text: str | None, pref: str | None) -> bool:
+    if not pref or pref.strip().lower() in {"all", "other", "कोणतेही"}:
+        return True
+    hay = (text or "").lower()
+    needle = pref.strip().lower()
+    return needle in hay or hay in needle
+
+
+def _discover_predictions(db: Session, user: User, a: Analysis):
+    student = _student_snapshot(db, user, a)
+    if not student.preferred_branch and a.preferred_branch:
+        student.preferred_branch = a.preferred_branch
+    if not student.preferred_location:
+        student.preferred_location = a.preferred_location or student.location
+    engine = get_engine(a.admission_type)
+    cutoffs = _cutoffs(db, a.admission_type)
+    colleges = db.scalars(select(College)).all()
+    branches = [b for b in db.scalars(select(Branch)).all() if a.admission_type in (b.admission_types or "")]
+    cap_round = a.cap_round or 1
+    preds = []
+    for college in colleges:
+        for branch in branches:
+            option = {
+                "college_id": college.college_id,
+                "college_name": college.college_name,
+                "branch_id": branch.branch_id,
+                "branch_name": branch.branch_name,
+                "city": college.city,
+                "college_type": college.college_type,
+                "is_demo": college.is_demo,
+            }
+            preds.append(engine.predict_option(student, option, cutoffs, cap_round))
+    preferred = [
+        p
+        for p in preds
+        if _matches_pref(p.branch_name, a.preferred_branch) or _matches_pref(p.branch_id, a.preferred_branch)
+    ]
+    pool = preferred or preds
+    located = [p for p in pool if _matches_pref(p.city, a.preferred_location)]
+    if located:
+        pool = located + [p for p in pool if p not in located]
+    scored = []
+    for i, p in enumerate(pool):
+        score, _why = ranker.score_option(p, student, student_priority=max(40.0, 100 - i * 2))
+        scored.append((score, p))
+    scored.sort(key=lambda t: t[0], reverse=True)
+    limit = max(1, min(a.max_options or 20, 80))
+    return student, [p for _s, p in scored[:limit]]
+
+
 @router.post("")
 def create_analysis(payload: AnalysisCreate, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     if payload.admission_type not in {"FE", "DSE"}:
@@ -222,6 +308,53 @@ def list_analyses(user: User = Depends(get_current_user), db: Session = Depends(
 @router.get("/{public_id}")
 def get_one(public_id: str, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
     return serialize_analysis(get_analysis(db, user, public_id))
+
+
+@router.get("/{public_id}/discover")
+def discover_colleges(public_id: str, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    """Free student college discovery — labels only, no raw model scores."""
+    a = get_analysis(db, user, public_id)
+    student, preds = _discover_predictions(db, user, a)
+    return {
+        "analysis": serialize_analysis(a),
+        "count": len(preds),
+        "colleges": [_student_college_card(p, i, student) for i, p in enumerate(preds, start=1)],
+        "is_demo": settings.data_is_demo,
+    }
+
+
+@router.get("/{public_id}/options")
+def list_options(public_id: str, user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+    a = get_analysis(db, user, public_id)
+    student = _student_snapshot(db, user, a)
+    engine = get_engine(a.admission_type)
+    cutoffs = _cutoffs(db, a.admission_type)
+    colleges = _college_map(db)
+    branches = _branch_map(db)
+    options = db.scalars(
+        select(StudentOption).where(StudentOption.analysis_id == a.id).order_by(StudentOption.preference_number)
+    ).all()
+    items = []
+    for opt in options:
+        college = colleges.get(opt.college_id)
+        branch = branches.get(opt.branch_id)
+        if not college or not branch:
+            continue
+        if a.admission_type not in (branch.admission_types or ""):
+            continue
+        option = {
+            "college_id": college.college_id,
+            "college_name": college.college_name,
+            "branch_id": branch.branch_id,
+            "branch_name": branch.branch_name,
+            "city": college.city,
+            "college_type": college.college_type,
+            "is_demo": college.is_demo,
+        }
+        pred = engine.predict_option(student, option, cutoffs, a.cap_round or 1)
+        card = _student_college_card(pred, opt.preference_number, student)
+        items.append(card)
+    return {"selected": len(items), "max": a.max_options, "items": items, "analysis": serialize_analysis(a)}
 
 
 @router.patch("/{public_id}")
@@ -441,6 +574,9 @@ def _ensure_ranked(db: Session, user: User, a: Analysis, strategy: str = "balanc
                 "branch_name": p.branch_name,
                 "probability": p.probability,
                 "risk": p.risk,
+                "chance": p.risk,
+                "chance_label": CHANCE_LABELS_MR.get(p.risk, CHANCE_LABELS_MR["moderate"]),
+                "simple_reason": _simple_reason(p, student),
                 "explanation": explanation,
                 "movement": p.movement,
                 "historical_cutoff": p.historical_cutoff,

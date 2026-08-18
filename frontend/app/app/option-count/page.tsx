@@ -2,34 +2,63 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { saveAnalysis } from "@/lib/api";
+import { friendlyError, saveAnalysis } from "@/lib/api";
+import { ErrorText, PageTitle } from "@/components/ui";
 
 export default function OptionCount() {
   const router = useRouter();
   const [n, setN] = useState(20);
+  const [custom, setCustom] = useState(false);
   const [err, setErr] = useState("");
+
   async function next() {
     setErr("");
+    const count = Math.max(1, Math.min(80, n));
     try {
-      await saveAnalysis({ max_options: n });
-      router.push("/app/colleges");
-    } catch (e: any) {
-      setErr(e.message);
+      await saveAnalysis({ max_options: count });
+      router.push("/app/discover");
+    } catch (e) {
+      setErr(friendlyError(e));
     }
   }
+
   return (
-    <div className="max-w-xl space-y-4">
-      <h1 className="text-3xl">How many College + Branch options do you want to select?</h1>
-      <div className="grid grid-cols-5 gap-2">
-        {[10, 20, 30, 40, 50].map((x) => (
-          <button key={x} className={`card py-4 ${n === x ? "ring-2 ring-cap-700" : ""}`} onClick={() => setN(x)}>
+    <div className="max-w-xl space-y-5">
+      <PageTitle title="किती कॉलेज पाहिजेत?" subtitle="तुमच्यासाठी आम्ही तेवढी कॉलेज शोधू." />
+      <div className="grid grid-cols-2 gap-3">
+        {[10, 20, 30, 40].map((x) => (
+          <button
+            key={x}
+            className={`card py-8 text-3xl font-semibold ${!custom && n === x ? "ring-2 ring-cap-700" : ""}`}
+            onClick={() => {
+              setCustom(false);
+              setN(x);
+            }}
+          >
             {x}
           </button>
         ))}
       </div>
-      {err ? <p className="text-red-700">{err}</p> : null}
-      <button className="btn-primary" onClick={next}>
-        Continue
+      <button
+        className={`card w-full py-5 text-xl ${custom ? "ring-2 ring-cap-700" : ""}`}
+        onClick={() => setCustom(true)}
+      >
+        इतर संख्या
+      </button>
+      {custom ? (
+        <input
+          type="number"
+          min={1}
+          max={80}
+          className="w-full border rounded-xl px-3 py-3 text-xl"
+          value={n}
+          onChange={(e) => setN(Number(e.target.value))}
+        />
+      ) : null}
+      <p className="text-lg text-cap-800">तुमच्यासाठी {n} कॉलेज शोधू.</p>
+      <ErrorText>{err}</ErrorText>
+      <button className="btn-primary w-full text-lg" onClick={next}>
+        कॉलेज शोधा
       </button>
     </div>
   );

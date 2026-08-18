@@ -3,7 +3,8 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { api } from "@/lib/api";
+import { api, friendlyError } from "@/lib/api";
+import { ErrorText } from "@/components/ui";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -22,8 +23,8 @@ export default function LoginPage() {
       sessionStorage.setItem("capai_mobile", mobile);
       if (res.dev_otp) sessionStorage.setItem("capai_dev_otp", res.dev_otp);
       router.push("/otp");
-    } catch (e: any) {
-      setError(e.message);
+    } catch (e) {
+      setError(friendlyError(e));
     } finally {
       setLoading(false);
     }
@@ -32,9 +33,9 @@ export default function LoginPage() {
   return (
     <div className="min-h-screen flex items-center justify-center p-4">
       <div className="card max-w-md w-full p-8">
-        <h1 className="text-3xl text-cap-950">Login / Register</h1>
-        <p className="text-cap-800 mt-2">Mobile number + OTP. No password.</p>
-        <label className="block mt-6 text-sm">
+        <h1 className="text-3xl text-cap-950">Login करा</h1>
+        <p className="text-cap-800 mt-2">तुमच्या Mobile Number ने Login करा</p>
+        <label className="block mt-6">
           Mobile Number
           <input
             className="mt-1 w-full border border-cap-200 rounded-xl px-3 py-3"
@@ -42,26 +43,26 @@ export default function LoginPage() {
             maxLength={10}
             value={mobile}
             onChange={(e) => setMobile(e.target.value)}
-            placeholder="10-digit mobile"
+            placeholder="10 अंकी Mobile Number"
           />
         </label>
-        {error ? <p className="text-red-700 mt-3">{error}</p> : null}
+        <ErrorText>{error}</ErrorText>
         <button className="btn-primary w-full mt-6" onClick={send} disabled={loading || mobile.length < 10}>
-          {loading ? "Sending…" : "Send OTP"}
+          {loading ? "पाठवत आहोत…" : "OTP पाठवा"}
         </button>
         <p className="text-sm mt-4 text-cap-700">
-          By continuing you agree to the{" "}
+          पुढे जाऊन तुम्ही{" "}
           <Link href="/terms" className="underline">
             Terms
           </Link>{" "}
-          and{" "}
+          आणि{" "}
           <Link href="/privacy" className="underline">
             Privacy Policy
-          </Link>
-          .
+          </Link>{" "}
+          मान्य करता.
         </p>
         <Link href="/" className="block mt-4 text-sm underline">
-          Back
+          मागे जा
         </Link>
       </div>
     </div>

@@ -49,6 +49,14 @@ def plan(db: Session = Depends(get_db)):
             "Complete PDF Report",
             "CAP Practice Mode",
         ],
+        "student_features": [
+            "कॉलेजचा 1 ते 20 योग्य क्रम",
+            "तुमच्या Branch आणि आवडीनुसार क्रम",
+            "मागील वर्षाच्या Cutoff चा विचार",
+            "CAP Round नुसार योग्य क्रम",
+            "प्रत्येक कॉलेजसाठी सोपे कारण",
+            "Final Preference List",
+        ],
         "positioning": {"free": "Know Your Chances", "premium": "Know What To Do"},
         "test_mode": settings.payment_test_enabled,
     }

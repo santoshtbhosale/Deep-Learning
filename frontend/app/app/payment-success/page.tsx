@@ -16,25 +16,20 @@ export default function Success() {
   if (ok === false) {
     return (
       <div className="card p-8 text-center space-y-3">
-        <h1 className="text-3xl">Premium is not active yet</h1>
-        <p>Payment must be verified on the server before Premium features unlock. The client cannot activate Premium by itself.</p>
+        <h1 className="text-3xl">Premium अजून सुरू झालेले नाही</h1>
+        <p>Payment server वर तपासल्यानंतरच Premium चालू होते.</p>
         <Link className="btn-primary inline-flex" href="/app/payment">
-          Return to payment
+          Payment कडे परत जा
         </Link>
       </div>
     );
   }
   return (
     <div className="card p-8 text-center space-y-3">
-      <div className="text-5xl">🎉</div>
-      <h1 className="text-3xl">Payment Successful!</h1>
-      <p className="text-xl">Premium Activated</p>
-      <p>Your CAP AI Premium access is active.</p>
-      <p>
-        Admission Type: <strong>{label || "…"}</strong>
-      </p>
-      <Link className="btn-primary inline-flex" href="/app/recommended">
-        Start Premium Analysis
+      <h1 className="text-3xl">Premium सुरू झाले</h1>
+      <p>{label || "…"}</p>
+      <Link className="btn-primary inline-flex" href="/app/ranking">
+        योग्य क्रम पहा
       </Link>
     </div>
   );

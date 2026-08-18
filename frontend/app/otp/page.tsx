@@ -2,7 +2,8 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { api, setToken } from "@/lib/api";
+import { api, friendlyError, setToken } from "@/lib/api";
+import { ErrorText } from "@/components/ui";
 
 export default function OtpPage() {
   const router = useRouter();
@@ -33,7 +34,7 @@ export default function OtpPage() {
   async function verify() {
     setError("");
     if (!consent) {
-      setError("Consent is required to continue.");
+      setError("पुढे जाण्यासाठी सहमती आवश्यक आहे.");
       return;
     }
     try {
@@ -43,8 +44,8 @@ export default function OtpPage() {
       });
       setToken(res.access_token);
       router.push("/select-admission");
-    } catch (e: any) {
-      setError(e.message);
+    } catch (e) {
+      setError(friendlyError(e));
     }
   }
 
@@ -53,19 +54,19 @@ export default function OtpPage() {
       const res = await api<{ dev_otp?: string }>("/api/auth/send-otp", { method: "POST", body: JSON.stringify({ mobile }) });
       if (res.dev_otp) setDev(res.dev_otp);
       setSeconds(60);
-    } catch (e: any) {
-      setError(e.message);
+    } catch (e) {
+      setError(friendlyError(e));
     }
   }
 
   return (
     <div className="min-h-screen flex items-center justify-center p-4">
       <div className="card max-w-md w-full p-8">
-        <h1 className="text-3xl">Enter 6-digit OTP</h1>
-        <p className="text-cap-700 mt-2">Sent to XXXXXX{mobile.slice(-4)}</p>
+        <h1 className="text-3xl">OTP टाका</h1>
+        <p className="text-cap-700 mt-2">XXXXXX{mobile.slice(-4)}</p>
         {dev ? (
           <p className="mt-3 text-sm bg-amber-50 border border-amber-200 rounded-lg p-2">
-            TEST MODE OTP (development only): <strong>{dev}</strong>. Production uses an SMS provider; OTP is never hardcoded.
+            TEST MODE OTP: <strong>{dev}</strong>
           </p>
         ) : null}
         <div className="flex gap-2 mt-6 justify-center">
@@ -73,25 +74,25 @@ export default function OtpPage() {
             <input
               key={i}
               id={`otp-${i}`}
-              className="w-12 h-14 text-center text-2xl border border-cap-200 rounded-xl"
+              className="w-11 h-14 text-center text-2xl border border-cap-200 rounded-xl"
               value={d}
               onChange={(e) => setAt(i, e.target.value)}
               maxLength={1}
               inputMode="numeric"
-              aria-label={`OTP digit ${i + 1}`}
+              aria-label={`OTP ${i + 1}`}
             />
           ))}
         </div>
         <label className="flex gap-2 mt-6 text-sm">
-          <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} />I consent to processing
-          of my admission profile for generating estimates. I understand predictions are not guarantees.
+          <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} />
+          माझ्या माहितीच्या आधारावर कॉलेज शोधण्यासाठी सहमती आहे. ही शिफारस हमी नाही.
         </label>
-        {error ? <p className="text-red-700 mt-3">{error}</p> : null}
+        <ErrorText>{error}</ErrorText>
         <button className="btn-primary w-full mt-6" onClick={verify} disabled={!consent || digits.join("").length < 6}>
-          Verify & Continue
+          पुढे चला
         </button>
         <button className="btn-ghost w-full mt-3" disabled={seconds > 0} onClick={resend}>
-          Resend OTP {seconds > 0 ? `(${seconds}s)` : ""}
+          OTP पुन्हा पाठवा {seconds > 0 ? `(${seconds}s)` : ""}
         </button>
       </div>
     </div>

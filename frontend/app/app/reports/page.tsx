@@ -1,8 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import Link from "next/link";
 import { getAnalysisId, getToken } from "@/lib/api";
+import { PageTitle } from "@/components/ui";
 
 export default function Reports() {
   const [id, setId] = useState<string | null>(null);
@@ -13,13 +13,13 @@ export default function Reports() {
   function download() {
     const token = getToken();
     if (!id) {
-      setMsg("Complete an analysis first.");
+      setMsg("आधी Preference List तयार करा.");
       return;
     }
     fetch(`/api/analyses/${id}/report.pdf`, { headers: { Authorization: `Bearer ${token}` } })
       .then(async (r) => {
-        if (r.status === 402) throw new Error("Premium required for the complete PDF report.");
-        if (!r.ok) throw new Error("Could not generate the report.");
+        if (r.status === 402) throw new Error("PDF साठी Premium आवश्यक आहे.");
+        if (!r.ok) throw new Error("PDF तयार होऊ शकले नाही.");
         return r.blob();
       })
       .then((b) => {
@@ -33,32 +33,11 @@ export default function Reports() {
   }
   return (
     <div className="space-y-4">
-      <h1 className="text-3xl">Complete Admission Report</h1>
-      <ol className="list-decimal ml-5 space-y-1">
-        <li>Student Profile</li>
-        <li>Admission Type</li>
-        <li>CAP Round</li>
-        <li>Selected Options</li>
-        <li>Historical Cutoff</li>
-        <li>Round-wise Chance</li>
-        <li>AI Recommended Preference Order</li>
-        <li>Option Form Risk Score</li>
-        <li>CAP Decision Simulator</li>
-        <li>Seat Movement Analysis</li>
-        <li>CAP Rules Impact</li>
-        <li>My 20 vs Better 20</li>
-        <li>Final Strategy Summary</li>
-      </ol>
+      <PageTitle title="PDF Download" subtitle="तुमची Preference List PDF मध्ये ठेवा." />
       {msg ? <p className="text-red-700">{msg}</p> : null}
-      <button className="btn-primary" onClick={download}>
-        Download PDF
+      <button className="btn-primary w-full" onClick={download}>
+        PDF Download करा
       </button>
-      <Link className="btn-ghost" href="/app/alternatives">
-        My 20 vs Better 20
-      </Link>
-      <Link className="btn-ghost" href="/app/practice">
-        Practice Mode
-      </Link>
     </div>
   );
 }

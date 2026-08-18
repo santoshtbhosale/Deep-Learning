@@ -1,7 +1,7 @@
 {
   "name": "CAP AI",
   "short_name": "CAP AI",
-  "description": "AI-Powered Admission Decision Simulator",
+  "description": "तुमच्या प्रवेशासाठी योग्य कॉलेज निवडण्यास मदत",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#4C1D95",

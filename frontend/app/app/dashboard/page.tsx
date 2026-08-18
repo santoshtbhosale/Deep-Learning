@@ -2,42 +2,39 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { api } from "@/lib/api";
-import { DemoBanner, Disclaimer } from "@/components/ui";
+import { api, getAnalysisId } from "@/lib/api";
+import { DemoBanner, Disclaimer, PageTitle } from "@/components/ui";
 
 export default function Dashboard() {
   const [data, setData] = useState<any>(null);
+  const [hasAnalysis, setHasAnalysis] = useState(false);
+
   useEffect(() => {
     api("/api/dashboard").then(setData);
+    setHasAnalysis(!!getAnalysisId());
   }, []);
+
   const latest = data?.latest;
   return (
-    <div className="space-y-4">
-      <h1 className="text-3xl">Dashboard</h1>
+    <div className="space-y-5">
+      <PageTitle title="मुख्यपृष्ठ" subtitle="तुमच्या गुण आणि आवडीनुसार योग्य कॉलेज शोधा." />
       <DemoBanner />
-      <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-3">
-        {[
-          [latest?.qualification?.type || "Qualification", latest?.qualification?.value ?? "—"],
-          ["Selected Options", latest ? `${latest.selected_options} / ${latest.max_options}` : "—"],
-          ["Risk Score", latest?.risk_score ?? "—"],
-          ["Premium Status", data?.premium ? "Active" : "Free"],
-          ["Good Chances", latest?.good ?? 0],
-          ["Moderate Chances", latest?.moderate ?? 0],
-          ["High Risk", latest?.high_risk ?? 0],
-          ["Student ID", data?.public_id],
-        ].map(([k, v]) => (
-          <div key={String(k)} className="card p-4">
-            <div className="text-sm text-cap-700">{k}</div>
-            <div className="text-2xl mt-1">{v}</div>
-          </div>
-        ))}
+      <div className="card p-5 space-y-2">
+        <p>{latest?.admission_label || "प्रवेश प्रकार निवडा"}</p>
+        <p>
+          निवडलेली कॉलेज: {latest ? `${latest.selected_options} / ${latest.max_options}` : "—"}
+        </p>
+        <p>{data?.premium ? "Premium सुरू आहे" : "Free वापर"}</p>
       </div>
-      <div className="flex flex-wrap gap-3">
-        <Link className="btn-primary" href="/app/profile">
-          Continue analysis
+      <div className="grid gap-3">
+        <Link className="btn-primary text-center" href="/app/profile">
+          सुरुवात करा / पुढे चला
         </Link>
-        <Link className="btn-ghost" href="/app/colleges">
-          Select colleges
+        <Link className="btn-ghost text-center" href={hasAnalysis ? "/app/discover" : "/app/option-count"}>
+          माझी कॉलेज
+        </Link>
+        <Link className="btn-ghost text-center" href="/app/preference">
+          माझी Preference
         </Link>
       </div>
       <Disclaimer />
